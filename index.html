@@ -156,6 +156,13 @@
   .home-map iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .home-open { position: absolute; left: 16px; bottom: 16px; border: 0; cursor: pointer; background: #E9B44C; color: #3A2A10; font: 600 0.9rem 'Inter', system-ui, sans-serif; padding: 11px 20px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,0.2); }
   .home-card { background: rgba(255,250,243,0.94); border-radius: 22px; padding: 22px 20px; box-shadow: 0 8px 28px rgba(60,50,80,0.10); align-self: start; }
+  .home-side { display: flex; flex-direction: column; gap: 20px; align-self: start; }
+  .home-side .home-card { align-self: stretch; }
+  .song { display: flex; align-items: center; gap: 12px; }
+  .song-name { flex: 1; min-width: 0; font-family: 'Fraunces', serif; font-size: 1.02rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+  .song-btn { flex: 0 0 auto; background: var(--glow); color: #3A2A10; border: none; border-radius: 999px; padding: 8px 16px; font: 600 0.78rem 'Inter', system-ui, sans-serif; cursor: pointer; text-decoration: none; }
+  .song-embed { width: 100%; border: 0; border-radius: 14px; margin-top: 12px; display: block; }
+  .hm-song { margin: -4px 0 14px; }
   .home-card-title { font-size: 0.78rem; letter-spacing: 0.22em; text-transform: uppercase; font-weight: 600; color: #4A4358; display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
   .home-card-title::after { content: ''; width: 34px; height: 3px; border-radius: 3px; background: #E9B44C; }
   .home-thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -398,10 +405,16 @@
       <iframe id="homeMap" data-src="https://ninarvana.travelmap.net" loading="lazy" allow="fullscreen" data-i18n-title="map_title" title="Carte du voyage de Nina"></iframe>
       <button type="button" class="home-open" id="homeOpenMap"><span data-i18n="open_map">Ouvrir la carte</span> →</button>
     </div>
-    <div class="home-card">
-      <div class="home-card-title" data-i18n="latest_finds">Dernières trouvailles</div>
-      <div class="home-thumbs" id="homeThumbs"></div>
-      <div class="home-last" id="homeLast"></div>
+    <div class="home-side">
+      <div class="home-card">
+        <div class="home-card-title" data-i18n="latest_finds">Dernières trouvailles</div>
+        <div class="home-thumbs" id="homeThumbs"></div>
+        <div class="home-last" id="homeLast"></div>
+      </div>
+      <div class="home-card" id="homeSong" hidden>
+        <div class="home-card-title" data-i18n="song_now">En ce moment</div>
+        <div id="homeSongBody"></div>
+      </div>
     </div>
   </div>
 </section>
@@ -464,7 +477,7 @@
   const I18N = {
     fr: {
       subtitle: 'Chili · Argentine', clock: 'Heure de Nina',
-      tab_home: 'Accueil', open_map: 'Ouvrir la carte', latest_finds: 'Dernières trouvailles', tab_map: 'Carte', tab_finds: 'Trouvailles', tab_prev: 'Avant',
+      tab_home: 'Accueil', song_now: 'En ce moment', song_play: 'Écouter', open_map: 'Ouvrir la carte', latest_finds: 'Dernières trouvailles', tab_map: 'Carte', tab_finds: 'Trouvailles', tab_prev: 'Avant',
       map_title: 'Carte du voyage de Nina',
       hof_sub: 'Si jolies, mes préférées', wanted_sub: 'Encore à trouver', rar1: 'Commune', rar2: 'Peu commune', rar3: 'Rare', rar4: 'Très rare', dex_progress: 'trouvées',
       ff_intro: "Chaque trouvaille, dans l'ordre —", ff_profile: 'voir tout mon profil iNaturalist ↗',
@@ -481,7 +494,7 @@
     },
     en: {
       subtitle: 'Chile · Argentina', clock: "Nina's time",
-      tab_home: 'Home', open_map: 'Open full map', latest_finds: 'Latest field finds', tab_map: 'Map', tab_finds: 'Field Finds', tab_prev: 'Previously',
+      tab_home: 'Home', song_now: 'Right now', song_play: 'Listen', open_map: 'Open full map', latest_finds: 'Latest field finds', tab_map: 'Map', tab_finds: 'Field Finds', tab_prev: 'Previously',
       map_title: "Map of Nina's trip",
       hof_sub: 'So pretty, my favorites', wanted_sub: 'Still missing', rar1: 'Common', rar2: 'Uncommon', rar3: 'Rare', rar4: 'Very rare', dex_progress: 'found',
       ff_intro: 'Every find, in order —', ff_profile: 'see my full iNaturalist profile ↗',
@@ -941,12 +954,7 @@
       list.innerHTML = '<p class="hm-sub">' + t('loading') + '</p>';
       return;
     }
-    const posts = humeursRows.map(function(row){
-      const fr = { title: row['Titre'] || row['Title'] || '', text: row['Texte'] || row['Text'] || '' };
-      const en = { title: row['Title'] || row['Titre'] || '', text: row['Text'] || row['Texte'] || '' };
-      const pick = currentLang === 'en' ? en : fr;
-      return { date: (row['Date'] || '').trim(), title: pick.title.trim(), text: pick.text.trim() };
-    }).filter(function(p){ return p.title || p.text; }).reverse(); // le plus récent d'abord
+    const posts = humeurPosts();
     if (posts.length === 0){
       list.innerHTML = '<p class="hm-sub">' + t('nothing_yet') + '</p>';
       return;
@@ -962,24 +970,79 @@
         const el = document.createElement('p'); el.textContent = par; body.appendChild(el); // textContent : rien du Sheet n'est interprété comme du HTML
       });
       art.appendChild(body);
+      if (p.music){ const sw = document.createElement('div'); sw.className = 'hm-song'; sw.appendChild(songBlock(p.music, p.song || p.title)); art.appendChild(sw); }
       list.appendChild(art);
     });
   }
 
-  function loadHumeurs(){
-    if (!HUMEURS_CONFIGURED || humeursRows !== null) return renderHumeurs();
-    renderHumeurs();
+  // ----- Musique : colonne "Musique" (lien) + "Morceau" (libellé, optionnel) du Sheet -----
+  function musicEmbed(url){
+    let u; try { u = new URL(url); } catch (e) { return null; }
+    if (u.protocol !== 'https:') return null;
+    const h = u.hostname.replace(/^www\./, '');
+    let m;
+    if (h === 'youtu.be') { m = u.pathname.match(/^\/([\w-]{6,})/); if (m) return { src: 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1', h: 220 }; }
+    if (h === 'youtube.com' || h === 'music.youtube.com'){
+      const v = u.searchParams.get('v'); if (v && /^[\w-]{6,}$/.test(v)) return { src: 'https://www.youtube-nocookie.com/embed/' + v + '?autoplay=1', h: 220 };
+    }
+    if (h === 'open.spotify.com'){ m = u.pathname.match(/\/(track|album|playlist|episode)\/(\w+)/); if (m) return { src: 'https://open.spotify.com/embed/' + m[1] + '/' + m[2], h: m[1] === 'track' ? 152 : 352 }; }
+    if (h === 'soundcloud.com') return { src: 'https://w.soundcloud.com/player/?auto_play=true&url=' + encodeURIComponent(url), h: 166 };
+    return null;
+  }
+  function songBlock(url, name){
+    const wrap = document.createElement('div');
+    const row = document.createElement('div'); row.className = 'song';
+    const nm = document.createElement('div'); nm.className = 'song-name'; nm.textContent = name || url;
+    const emb = musicEmbed(url);
+    let btn;
+    if (emb){
+      btn = document.createElement('button'); btn.type = 'button';
+      btn.addEventListener('click', function(){
+        if (wrap.querySelector('iframe')) return;
+        const f = document.createElement('iframe'); f.className = 'song-embed'; f.height = emb.h; f.src = emb.src;
+        f.allow = 'autoplay; encrypted-media'; f.loading = 'lazy'; wrap.appendChild(f); btn.hidden = true;
+      });
+    } else {
+      btn = document.createElement('a'); btn.href = /^https?:\/\//.test(url) ? url : '#'; btn.target = '_blank'; btn.rel = 'noopener';
+    }
+    btn.className = 'song-btn'; btn.textContent = t('song_play') + (emb ? '' : ' ↗');
+    row.appendChild(nm); row.appendChild(btn); wrap.appendChild(row);
+    return wrap;
+  }
+  function humeurPosts(){
+    return (humeursRows || []).map(function(row){
+      const fr = { title: row['Titre'] || row['Title'] || '', text: row['Texte'] || row['Text'] || '' };
+      const en = { title: row['Title'] || row['Titre'] || '', text: row['Text'] || row['Texte'] || '' };
+      const pick = currentLang === 'en' ? en : fr;
+      return { date: (row['Date'] || '').trim(), title: pick.title.trim(), text: pick.text.trim(),
+               music: (row['Musique'] || row['Music'] || '').trim(), song: (row['Morceau'] || row['Song'] || '').trim() };
+    }).filter(function(p){ return p.title || p.text || p.music; }).reverse(); // le plus récent d'abord
+  }
+  function renderHomeSong(){
+    const box = document.getElementById('homeSong'), body = document.getElementById('homeSongBody');
+    const p = humeurPosts().find(function(x){ return x.music; });
+    if (!p){ box.hidden = true; return; }
+    body.innerHTML = ''; body.appendChild(songBlock(p.music, p.song || p.title));
+    box.hidden = false;
+  }
+  function fetchHumeurs(cb){
+    if (!HUMEURS_CONFIGURED) return;
+    if (humeursRows !== null) return cb && cb();
     fetch(HUMEURS_CSV_URL).then(r => r.text()).then(function(csv){
       humeursRows = Papa.parse(csv, { header: true, skipEmptyLines: true }).data.map(function(row){
         const clean = {};
         Object.keys(row).forEach(k => clean[k.trim()] = row[k]);
         return clean;
       });
-      renderHumeurs();
+      if (cb) cb();
     }).catch(function(err){
       console.error(err);
-      document.getElementById('hmList').innerHTML = '<p class="hm-sub">' + t('unavailable') + '</p>';
+      const l = document.getElementById('hmList'); if (l) l.innerHTML = '<p class="hm-sub">' + t('unavailable') + '</p>';
     });
+  }
+  function loadHumeurs(){
+    renderHumeurs();
+    fetchHumeurs(function(){ renderHumeurs(); renderHomeSong(); });
   }
 
   function checkHumeursHash(){ if (location.hash === '#humeurs') document.querySelector('nav.tabs button[data-target="humeurs"]').click(); }
@@ -994,12 +1057,14 @@
     loadFieldFinds();
     loadHomeFinds();
     renderHumeurs();
+    renderHomeSong();
   }
   document.querySelectorAll('.lang-switch button').forEach(function(b){
     b.addEventListener('click', function(){ setLang(b.dataset.lang); });
   });
   applyStaticLang();
   loadHomeFinds();
+  fetchHumeurs(renderHomeSong);
 
   document.getElementById('logoBtn').addEventListener('click', function(){
     document.querySelector('nav.tabs button[data-target="accueil"]').click();
