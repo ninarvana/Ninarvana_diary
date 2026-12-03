@@ -8,8 +8,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,380;0,9..144,500;0,9..144,600;1,9..144,420&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<meta name="color-scheme" content="light">
 <style>
   :root {
+    color-scheme: light;
     box-sizing: border-box;
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -361,12 +363,6 @@
   .as-row .common { color: var(--ink); }
   .as-row .latin { font-style: italic; color: var(--ink-faint); font-size: 0.78rem; }
 
-  @media (prefers-color-scheme: dark) {
-    body:not([data-theme="light"]) {
-      --paper: #211D17; --paper-deep: #2A251D; --ink: #EDE7D8;
-      --ink-soft: #B9AF98; --ink-faint: #857C68; --line: #3C362A;
-    }
-  }
 </style>
 </head>
 <body>
